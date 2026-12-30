@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{base}/documents {
+    // Cambie CORREO_DEL_ADMINISTRADOR por el correo con el que usted se registra en la app.
+    function admin() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email == 'CORREO_DEL_ADMINISTRADOR';
+    }
+    function activo() {
+      return admin() || get(/databases/$(base)/documents/accesos/$(request.auth.uid)).data.estado == 'activo';
+    }
+    match /accesos/{uid} {
+      allow read: if admin() || (request.auth != null && request.auth.uid == uid);
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['correo', 'nombre', 'estado', 'creado'])
+        && request.resource.data.estado == 'pendiente'
+        && request.resource.data.correo == request.auth.token.email
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 80
+        && request.resource.data.creado is string && request.resource.data.creado.size() <= 40;
+      allow update: if admin();
+      // Un usuario suspendido no puede borrar su registro para volver a pedir acceso.
+      allow delete: if admin() || (request.auth != null && request.auth.uid == uid && resource.data.estado != 'suspendido');
+    }
+    match /cuentas/{uid}/docs/{id} {
+      allow read, write: if request.auth != null && request.auth.uid == uid && activo();
+    }
+  }
+}

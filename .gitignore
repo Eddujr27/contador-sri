@@ -1,0 +1,4 @@
+*.p12
+*.pfx
+Respaldo_*.json
+*.xml
